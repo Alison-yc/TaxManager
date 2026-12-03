@@ -344,3 +344,22 @@ CI `.github/workflows/deploy-pages.yml` 在 main push 或手动触发后执行 `
 5. 旧 `README.md`、`docs/PROJECT_PROMPT.md`、交付说明用于历史背景；若与当前源码冲突，以核实后的代码和最新用户需求为准，不自动沿用旧需求约束。
 
 维护本文时请同时更新分析日期/代码基线，并区分“已实现”“已知局限”“新增计划”，避免把计划写成现有能力。
+
+## 增值税累计申报表模块（2026-12）
+
+入口位于「我要查询 → 一户式查询 → 增值税相关信息查询」，路由为 `/vat-cumulative/query`。个人中心账户菜单中的「导入增值税累计申报表（Excel）」读取文件并展示字段确认弹窗。详情使用 `/vat-cumulative/record/:id`，查询条件和当前 Sheet 保存在 URL 中。
+
+- `src/lib/vatCumulativeWorkbook.ts` 读取 `.xls`、`.xlsx`，从主表识别纳税人、所属期，从栏次 `0C02`、`0D01`、`0D02`、`0D03` 汇总本期应补退税费。识别不足时金额为 `null`，列表显示「—」。申报日期、更正类型、申报属性缺失时由导入者选填。
+- `src/lib/vatCumulativeStorage.ts` 将原始二进制保存到私有桶 `vat-cumulative-reports`，检索字段写入表 `vat_cumulative_reports`。文件路径为 `user_id/record_id.xls(x)`。重复提交同一次导入复用记录 ID，登记失败后检查登记状态，再尝试清理未登记文件。
+- `src/pages/VatCumulativeRoutes.tsx` 按所属期起止日期查询并分页；日期均不填时查询当前用户全部记录，只填一端时仅应用该端筛选，填写两端时取范围内的完整所属期。查询与导入统一复用 `src/components/QueryDatePicker.tsx`（`/query` 同组件）。列表进入详情和返回时保留查询条件。
+- `src/components/VatCumulativeSheet.tsx` 根据实际 Sheet 和合并单元格渲染表格，宽表水平滚动，长表分批追加行。数值采用文件显示格式，金额采用千分位。公式展示文件保存的结果，缺少结果时显示公式文本。
+- 「导出报表」下载 Storage 中的原始二进制与原文件名。侧栏数量随工作簿变化，额外 Sheet 也会显示。
+- `src/components/VatInteractionHandle.tsx` 还原征纳互动浮条，拖动结束后按屏幕中线吸附到左、右边缘。
+
+首次使用前在 Supabase SQL Editor 执行 `supabase/migrations/20261202190000_vat_cumulative_reports.sql`。它创建新表、私有桶、索引和按登录用户隔离的 RLS，可重复执行。单文件上限为 20 MB，每个用户查询和下载本人导入的文件。
+
+### 累计申报表预览维护说明（2026-12-03）
+
+- 子 Sheet 按现有父表名称前缀及“附…”后缀识别，侧栏缩进展示。
+- 预览跳过完全空白的占位行，保留有内容的合并单元格覆盖行，并按可见行重新计算 rowspan，避免上下列错位。
+- 初始表头及中文序号分段后的多行表头使用浅灰底、居中；标签单元格与数值单元格分开配色，边框统一使用细灰线。预览调整不会修改存储或下载的原 Excel。

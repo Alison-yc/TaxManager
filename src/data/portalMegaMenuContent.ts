@@ -1,3 +1,5 @@
+import { VAT_CUMULATIVE_LABEL, VAT_CUMULATIVE_QUERY } from '../constants/vatCumulative'
+
 /**
  * 顶栏「我要查询」「我要办税」大菜单：按门户参考图拆分侧栏 Tab 与右侧分区链接（示意文案）。
  */
@@ -224,6 +226,14 @@ export const QUERY_ONEHOUSE_SECTIONS: MegaSection[] = [
         S('中标证明通知书查询'),
         S('出口退税率文库查询'),
       ],
+    ],
+  },
+  {
+    title: '增值税相关信息查询',
+    cols: [
+      [{ kind: 'route', to: VAT_CUMULATIVE_QUERY, label: VAT_CUMULATIVE_LABEL }],
+      [S('增值税及附加税费申报表透视分析查询')],
+      [],
     ],
   },
 ]

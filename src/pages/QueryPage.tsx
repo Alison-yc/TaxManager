@@ -1,3 +1,4 @@
+import { QueryDatePicker } from '../components/QueryDatePicker'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -6,7 +7,6 @@ import {
   Card,
   Col,
   ConfigProvider,
-  DatePicker,
   Form,
   message,
   Modal,
@@ -308,18 +308,6 @@ const QUERY_FILTER_ROW_GUTTER: [number, number] = [28, 18]
 function getQueryPopupContainer(trigger: HTMLElement): HTMLElement {
   const page = trigger.closest('.etax-query-page')
   return page instanceof HTMLElement ? page : document.body
-}
-
-const QUERY_DATE_PICKER_PROPS = {
-  style: { width: '100%' },
-  allowClear: true,
-  format: 'YYYY-MM-DD',
-  placeholder: '请选择',
-  placement: 'bottomLeft' as const,
-  popupAlign: {
-    overflow: { adjustY: false },
-  },
-  getPopupContainer: getQueryPopupContainer,
 }
 
 /**
@@ -733,17 +721,17 @@ export function QueryPage({ variant = 'declaration' }: { variant?: 'declaration'
                 <Row gutter={QUERY_FILTER_ROW_GUTTER}>
                   <Col xs={24} md={12} xl={8}>
                     <Form.Item name="taxPeriodFrom" label="税款所属期起">
-                      <DatePicker {...QUERY_DATE_PICKER_PROPS} />
+                      <QueryDatePicker />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={12} xl={8}>
                     <Form.Item name="taxPeriodTo" label="税款所属期止">
-                      <DatePicker {...QUERY_DATE_PICKER_PROPS} />
+                      <QueryDatePicker />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={12} xl={8}>
                     <Form.Item name="declFrom" label="申报日期起">
-                      <DatePicker {...QUERY_DATE_PICKER_PROPS} />
+                      <QueryDatePicker />
                     </Form.Item>
                   </Col>
                 </Row>
@@ -766,7 +754,7 @@ export function QueryPage({ variant = 'declaration' }: { variant?: 'declaration'
                         }),
                       ]}
                     >
-                      <DatePicker {...QUERY_DATE_PICKER_PROPS} />
+                      <QueryDatePicker />
                     </Form.Item>
                   </Col>
                 </Row>

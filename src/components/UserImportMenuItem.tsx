@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Dropdown, Modal, Spin, message } from "antd";
@@ -9,11 +9,18 @@ import { TAX_PAYMENT_CERT_IMPORTED_EVENT } from "../constants/taxPaymentCertQuer
 import type { InvoiceBatchImportResult } from "../lib/pdfImport/invoicePdfBatchImport";
 import type { TaxPaymentCertBatchImportResult } from "../lib/pdfImport/taxPaymentCertPdfBatchImport";
 import { InvoiceNumbersMaintainModal } from "./InvoiceNumbersMaintainModal";
+import { VAT_CUMULATIVE_IMPORTED, VAT_CUMULATIVE_QUERY } from "../constants/vatCumulative";
+import type { VatImportDraft } from "./VatCumulativeImportModal";
+
+const VatCumulativeImportModal = lazy(() =>
+  import("./VatCumulativeImportModal").then((m) => ({ default: m.VatCumulativeImportModal })),
+);
 
 const FOLDER_INPUT_ID = "invoice-folder-import-input";
 
 type ImportKind =
   | "excel"
+  | "vat-cumulative"
   | "invoice-full-excel"
   | "invoice-full-excel-increment"
   | "invoice-pdf"
@@ -41,6 +48,7 @@ export function UserImportMenuItem() {
   const [importProgress, setImportProgress] =
     useState<ImportProgressState | null>(null);
   const [pendingKind, setPendingKind] = useState<ImportKind>("excel");
+  const [vatDraft, setVatDraft] = useState<VatImportDraft | null>(null);
   const [numbersMaintainOpen, setNumbersMaintainOpen] = useState(false);
 
   const acceptByKind: Record<
@@ -49,6 +57,7 @@ export function UserImportMenuItem() {
   > = {
     excel:
       ".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel",
+    "vat-cumulative": ".xlsx,.xls",
     "invoice-full-excel":
       ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "invoice-full-excel-increment":
@@ -245,6 +254,17 @@ export function UserImportMenuItem() {
     const file = files[0];
     setBusy(true);
     try {
+      if (pendingKind === "vat-cumulative") {
+        try {
+          const { inspectVatWorkbook } = await import("../lib/vatCumulativeWorkbook");
+          const summary = await inspectVatWorkbook(file);
+          setVatDraft({ file, summary, id: crypto.randomUUID() });
+        } catch (error) {
+          void message.error(error instanceof Error ? error.message : "Excel 读取失败");
+        }
+        return;
+      }
+
       if (pendingKind === "excel") {
         const { uploadFormDataFromExcelFile } =
           await import("../lib/formDataExcelUpload");
@@ -455,6 +475,11 @@ export function UserImportMenuItem() {
       onClick: () => openPicker("excel"),
     },
     {
+      key: "vat-cumulative",
+      label: "导入增值税累计申报表（Excel）",
+      onClick: () => openPicker("vat-cumulative"),
+    },
+    {
       key: "invoice-pdf",
       label: "导入 PDF 发票",
       onClick: () => openPicker("invoice-pdf"),
@@ -613,6 +638,24 @@ export function UserImportMenuItem() {
           onChange={(e) => void handleFile(e)}
         />
       </div>
+      {vatDraft && (
+        <Suspense fallback={null}>
+          <VatCumulativeImportModal
+            key={vatDraft.id}
+            draft={vatDraft}
+            onCancel={() => setVatDraft(null)}
+            onSave={async (summary) => {
+              const { saveVatReport } = await import("../lib/vatCumulativeStorage");
+              await saveVatReport(vatDraft.file, summary, vatDraft.id);
+              setVatDraft(null);
+              window.dispatchEvent(new Event(VAT_CUMULATIVE_IMPORTED));
+              void message.success("增值税累计申报表导入成功");
+              const dates = new URLSearchParams({ start: summary.period_start, end: summary.period_end });
+              navigate(VAT_CUMULATIVE_QUERY + "?" + dates.toString());
+            }}
+          />
+        </Suspense>
+      )}
       <InvoiceNumbersMaintainModal
         open={numbersMaintainOpen}
         onClose={() => setNumbersMaintainOpen(false)}

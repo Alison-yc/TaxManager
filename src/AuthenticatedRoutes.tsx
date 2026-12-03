@@ -27,6 +27,8 @@ const TaxPaymentCertRecordPreview = lazy(() =>
   import('./pages/TaxPaymentCertRecordPreview').then((m) => ({ default: m.TaxPaymentCertRecordPreview })),
 )
 
+const VatCumulativeRoutes = lazy(() => import('./pages/VatCumulativeRoutes'))
+
 type Props = { email: string | null; onSignOut: () => void }
 
 export default function AuthenticatedRoutes({ email, onSignOut }: Props) {
@@ -40,6 +42,7 @@ export default function AuthenticatedRoutes({ email, onSignOut }: Props) {
           }
         >
           <Route index element={<HomePage />} />
+          <Route path="vat-cumulative/*" element={<VatCumulativeRoutes />} />
           <Route path="query" element={<QueryPage />} />
           <Route path="record/:id" element={<RecordPreview />} />
           <Route path="financial-query" element={<FinancialQueryPage />} />

@@ -1,15 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+import { supabaseUrl, supabasePublicKey } from './supabaseConfig'
 
-export const supabase = createClient(url, anonKey, {
+export const supabase = createClient(supabaseUrl, supabasePublicKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
   },
 })
-
-export function isSupabaseConfigured(): boolean {
-  return Boolean(url && anonKey)
-}

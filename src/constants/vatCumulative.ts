@@ -1,0 +1,5 @@
+export const VAT_CUMULATIVE_LABEL = '增值税及附加税费申报表累计信息查询'
+export const VAT_CUMULATIVE_PATH = '/vat-cumulative'
+export const VAT_CUMULATIVE_QUERY = '/vat-cumulative/query'
+export const VAT_CUMULATIVE_REPORT = '《增值税及附加税费申报表》'
+export const VAT_CUMULATIVE_IMPORTED = 'taxmanager:vat-cumulative-imported'

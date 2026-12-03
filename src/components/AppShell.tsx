@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { message } from 'antd'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ETAX_PUBLIC } from '../constants/assetBase'
+import { VAT_CUMULATIVE_PATH } from '../constants/vatCumulative'
 import { supabase } from '../lib/supabase'
 import { PortalNavMegaMenus } from './PortalNavMegaMenus'
 import { UserImportMenuItem } from './UserImportMenuItem'
@@ -30,6 +31,7 @@ export function AppShell({ userEmail, onSignOut }: Props) {
   const [savingPortalUserName, setSavingPortalUserName] = useState(false)
   const portalUserNameInputRef = useRef<HTMLInputElement>(null)
   const queryListCompactHeader =
+    location.pathname.startsWith(VAT_CUMULATIVE_PATH + '/') ||
     location.pathname === '/query' ||
     location.pathname.endsWith('/query') ||
     location.pathname.startsWith('/record/')
