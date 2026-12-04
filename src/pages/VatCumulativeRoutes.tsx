@@ -1,14 +1,14 @@
 import dayjs from 'dayjs'
 import { QueryDatePicker } from '../components/QueryDatePicker'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Button, Empty, Pagination, Spin, Table } from 'antd'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Alert, Button, Empty, message, Modal, Pagination, Spin, Table } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { Link, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
 import type { WorkBook } from 'xlsx'
 import { VatCumulativeSheet } from '../components/VatCumulativeSheet'
 import { VatInteractionHandle } from '../components/VatInteractionHandle'
 import { VAT_CUMULATIVE_IMPORTED, VAT_CUMULATIVE_LABEL, VAT_CUMULATIVE_PATH, VAT_CUMULATIVE_QUERY, VAT_CUMULATIVE_REPORT } from '../constants/vatCumulative'
-import { getOriginalVatWorkbook, getVatReport, queryVatReports, VAT_REPORTS_PER_PAGE, type VatReport } from '../lib/vatCumulativeStorage'
+import { deleteVatReport, getOriginalVatWorkbook, getVatReport, queryVatReports, VAT_REPORTS_PER_PAGE, type VatReport } from '../lib/vatCumulativeStorage'
 import { dateValues, readVatWorkbook } from '../lib/vatCumulativeWorkbook'
 import './VatCumulativeRoutes.css'
 
@@ -18,8 +18,7 @@ function Breadcrumb({ back, detail = false }: { back: string; detail?: boolean }
       <nav aria-label="面包屑">
         <Link className="vat-cum-return" to={back}>← 返回</Link>
         <Link to="/">首页</Link><span>›</span>
-        {detail ? <Link to={back}>{VAT_CUMULATIVE_LABEL}</Link> : <span>{VAT_CUMULATIVE_LABEL}</span>}
-        {detail && <><span>›</span><span>详情</span></>}
+        <span>{VAT_CUMULATIVE_LABEL}{detail ? '详情' : ''}</span>
       </nav>
     </div>
   )
@@ -74,6 +73,9 @@ function VatCumulativeQuery() {
   const end = params.get('end') ?? ''
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
   const [request, setRequest] = useState(0)
+  const deleteDialogs = useRef(new Set<string>())
+  const [messageApi, messageContext] = message.useMessage()
+  const [modalApi, modalContext] = Modal.useModal()
   const queryValid = Boolean((!start || dateValues(start)[0] === start) && (!end || dateValues(end)[0] === end) && (!start || !end || start <= end))
   const key = [start, end, page, request].join('/')
   const [result, setResult] = useState<{ key: string; rows: VatReport[]; count: number; error?: string }>()
@@ -97,8 +99,42 @@ function VatCumulativeQuery() {
     return () => { active = false }
   }, [queryValid, start, end, page, key])
 
+  function handleDeleteRecord(report: VatReport) {
+    if (deleteDialogs.current.has(report.id)) return
+    deleteDialogs.current.add(report.id)
+    modalApi.confirm({
+      title: '确认删除这条累计申报表？',
+      content: `将删除本条记录及原 Excel，删除后可重新导入。当前文件：${report.file_name}（${report.period_start} 至 ${report.period_end}）`,
+      okText: '删除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      afterClose: () => { deleteDialogs.current.delete(report.id) },
+      async onOk() {
+        try {
+          const { cleanupError } = await deleteVatReport(report)
+          if (cleanupError) messageApi.warning('记录已删除，但原 Excel 清理失败：' + cleanupError)
+          else messageApi.success('已删除')
+          if (data?.rows.length === 1 && page > 1) {
+            const next = new URLSearchParams(params)
+            next.set('page', String(page - 1))
+            setParams(next)
+          }
+          setRequest((value) => value + 1)
+        } catch (error) {
+          messageApi.error(error instanceof Error ? error.message : '删除失败，请重试。')
+          throw error
+        }
+      },
+    })
+  }
+
   const columns: TableColumnsType<VatReport> = [
-    { title: '序号', key: 'index', width: 64, align: 'center', render: (_, __, index) => (page - 1) * VAT_REPORTS_PER_PAGE + index + 1 },
+    { title: '序号', key: 'index', width: 64, align: 'center', render: (_, report, index) => (
+      <button type="button" className="etax-q-void-delete-trigger" title="双击删除该条累计申报表"
+        onDoubleClick={() => handleDeleteRecord(report)}>
+        {(page - 1) * VAT_REPORTS_PER_PAGE + index + 1}
+      </button>
+    ) },
     { title: '申报表种类', key: 'report', render: (_, report) => (
       <Link to={VAT_CUMULATIVE_PATH + '/record/' + report.id + '?' + params.toString()}>{VAT_CUMULATIVE_REPORT}</Link>
     ) },
@@ -113,6 +149,7 @@ function VatCumulativeQuery() {
 
   return (
     <div className="vat-cum-page vat-cum-query">
+      {messageContext}{modalContext}
       <Breadcrumb back="/" />
       <Alert className="vat-cum-notice" type="info" showIcon title="申报数据存在延时，若无法查询到申报数据，请稍后再试。" />
       <section className="vat-cum-query-card" aria-label={VAT_CUMULATIVE_LABEL}>
@@ -141,6 +178,10 @@ const sheetSubtitles: Record<string, string> = {
   '附列资料（二）': '本期进项情况明细表',
   '附列资料（三）': '附加税费情况表',
   增值税减免税申报明细表: '增值税减免税申报明细表',
+}
+
+function isChildSheet(name: string, names: string[]) {
+  return names.some((parent) => parent !== name && name.startsWith(parent) && /^附/.test(name.slice(parent.length).trim()))
 }
 
 function VatCumulativeDetail({ id }: { id: string }) {
@@ -204,14 +245,17 @@ function VatCumulativeDetail({ id }: { id: string }) {
               <button type="button" className="vat-cum-sidebar-group" aria-expanded={listOpen}
                 onClick={() => setListOpen((value) => !value)}>增值税及附加税费申报 <span aria-hidden>{listOpen ? '⌃' : '⌄'}</span></button>
               {listOpen && names.map((name) => (
-                <button type="button" className={'vat-cum-sheet-link' + (names.some((parent) => parent !== name && name.startsWith(parent) && /^附/.test(name.slice(parent.length).trim())) ? ' vat-cum-sheet-link--child' : '')} key={name} title={name}
+                <button type="button" className={'vat-cum-sheet-link' + (isChildSheet(name, names) ? ' vat-cum-sheet-link--child' : '')} key={name} title={name}
                   aria-current={name === selected ? 'true' : undefined}
                   onClick={() => setParams((previous) => {
                     const next = new URLSearchParams(previous)
                     next.set('sheet', name)
                     return next
                   }, { replace: true })}>
-                  <strong>{name}</strong>
+                  <strong>
+                    {!isChildSheet(name, names) && name !== '增值税减免税申报明细表' && <span className="vat-cum-sheet-required" aria-hidden="true">*</span>}
+                    {name}
+                  </strong>
                   {sheetSubtitles[name] && <small>{sheetSubtitles[name]}</small>}
                 </button>
               ))}

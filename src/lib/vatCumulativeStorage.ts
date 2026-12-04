@@ -78,3 +78,20 @@ export async function getOriginalVatWorkbook(report: VatReport) {
   if (error) throw new Error(error.message)
   return data
 }
+
+/** Delete metadata first: the existing Storage policy only removes unregistered files. */
+export async function deleteVatReport(report: VatReport) {
+  const userId = await getCurrentUserId()
+  if (report.user_id !== userId) throw new Error('只能删除当前用户的累计申报表。')
+  const { data, error } = await supabase.from(TABLE).delete()
+    .eq('id', report.id).eq('user_id', userId).select('id')
+  if (error) throw new Error('删除失败：' + error.message)
+  if (!data?.length) throw new Error('未删除任何记录，请刷新列表并确认已执行累计申报表删除权限 SQL。')
+  try {
+    const { error: cleanupError } = await supabase.storage.from(BUCKET).remove([objectPath(report)])
+    return { cleanupError: cleanupError?.message ?? null }
+  } catch (cause) {
+    // Metadata is already gone; report cleanup separately instead of offering a misleading retry.
+    return { cleanupError: cause instanceof Error ? cause.message : '原 Excel 清理失败' }
+  }
+}
