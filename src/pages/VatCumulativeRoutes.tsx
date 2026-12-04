@@ -40,7 +40,7 @@ function DateFilter({ start, end, onSubmit, onReset }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (from && through && from > through) {
+    if (!from || !through || dateValues(from)[0] !== from || dateValues(through)[0] !== through || from > through) {
       setError('请填写有效的税款所属期起止日期。')
       return
     }
@@ -51,11 +51,11 @@ function DateFilter({ start, end, onSubmit, onReset }: {
   return (
     <>
       <form className="vat-cum-date-filter" onSubmit={submit}>
-        <label><span>税款所属期起</span>
-          <QueryDatePicker value={from ? dayjs(from) : null} aria-label="税款所属期起" onChange={(date) => setFrom(date?.format('YYYY-MM-DD') ?? '')} />
+        <label><span><i aria-hidden="true">*</i> 税款所属期起</span>
+          <QueryDatePicker value={from ? dayjs(from) : null} aria-label="税款所属期起" aria-required="true" onChange={(date) => setFrom(date?.format('YYYY-MM-DD') ?? '')} />
         </label>
-        <label><span>税款所属期止</span>
-          <QueryDatePicker value={through ? dayjs(through) : null} aria-label="税款所属期止" onChange={(date) => setThrough(date?.format('YYYY-MM-DD') ?? '')} />
+        <label><span><i aria-hidden="true">*</i> 税款所属期止</span>
+          <QueryDatePicker value={through ? dayjs(through) : null} aria-label="税款所属期止" aria-required="true" onChange={(date) => setThrough(date?.format('YYYY-MM-DD') ?? '')} />
         </label>
         <div className="vat-cum-query-actions">
           <Button htmlType="button" onClick={() => { setFrom(''); setThrough(''); setError(''); onReset() }}>重置</Button>
@@ -76,7 +76,7 @@ function VatCumulativeQuery() {
   const deleteDialogs = useRef(new Set<string>())
   const [messageApi, messageContext] = message.useMessage()
   const [modalApi, modalContext] = Modal.useModal()
-  const queryValid = Boolean((!start || dateValues(start)[0] === start) && (!end || dateValues(end)[0] === end) && (!start || !end || start <= end))
+  const queryValid = Boolean(start && end && dateValues(start)[0] === start && dateValues(end)[0] === end && start <= end)
   const key = [start, end, page, request].join('/')
   const [result, setResult] = useState<{ key: string; rows: VatReport[]; count: number; error?: string }>()
   const data = result?.key === key && queryValid ? result : undefined

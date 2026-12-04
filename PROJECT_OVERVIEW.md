@@ -351,7 +351,7 @@ CI `.github/workflows/deploy-pages.yml` 在 main push 或手动触发后执行 `
 
 - `src/lib/vatCumulativeWorkbook.ts` 读取 `.xls`、`.xlsx`，从主表识别纳税人、所属期，从栏次 `0C02`、`0D01`、`0D02`、`0D03` 汇总本期应补退税费。识别不足时金额为 `null`，列表显示「—」。申报日期、更正类型、申报属性缺失时由导入者选填。
 - `src/lib/vatCumulativeStorage.ts` 将原始二进制保存到私有桶 `vat-cumulative-reports`，检索字段写入表 `vat_cumulative_reports`。文件路径为 `user_id/record_id.xls(x)`。重复提交同一次导入复用记录 ID，登记失败后检查登记状态，再尝试清理未登记文件。
-- `src/pages/VatCumulativeRoutes.tsx` 按所属期起止日期查询并分页；日期均不填时查询当前用户全部记录，只填一端时仅应用该端筛选，填写两端时取范围内的完整所属期。查询与导入统一复用 `src/components/QueryDatePicker.tsx`（`/query` 同组件）。列表进入详情和返回时保留查询条件。
+- `src/pages/VatCumulativeRoutes.tsx` 按所属期起止日期查询并分页；起止日期均必填且带红星，填写完整、有效的日期范围后查询范围内的完整所属期；初次进入、重置、缺少任一日期或范围无效时不请求列表。查询与导入统一复用 `src/components/QueryDatePicker.tsx`（`/query` 同组件）。列表进入详情和返回时保留查询条件。
 - `src/components/VatCumulativeSheet.tsx` 根据实际 Sheet 和合并单元格渲染表格，宽表水平滚动，长表分批追加行。数值采用文件显示格式，金额采用千分位。公式展示文件保存的结果，缺少结果时显示公式文本。
 - 「导出报表」下载 Storage 中的原始二进制与原文件名。侧栏数量随工作簿变化，额外 Sheet 也会显示。
 - `src/components/VatInteractionHandle.tsx` 还原征纳互动浮条，拖动结束后按屏幕中线吸附到左、右边缘。
